@@ -195,7 +195,7 @@ function avatar(p){
 
 function mount(host,d,walk=false){
  const initial=()=>({x:d.spawn[0],y:d.spawn[1],dir:.60,step:0}),player=initial();
- let ego=walk,yaw=0,pitch=-.17;const defaultCut=walk?d.height:Math.min(2,d.height);
+ let ego=walk,yaw=0,pitch=-.17;const defaultCut=walk?.35:Math.min(2,d.height);
 
  host.innerHTML='<div class="lidar-tools"><button data-preset="orbit">3D</button><button data-preset="top">Draufsicht</button><button data-preset="reset">Zurücksetzen</button><label>Wandhöhe <output data-cut-label></output><input data-cut type="range" min=".25" max="'+d.height+'" value="'+defaultCut+'" step=".01"></label><label>Zoom<input data-zoom type="range" min=".65" max="2.3" step=".01" value="1"></label><label class="lidar-check"><input data-upper type="checkbox" checked> Oberschränke</label><label class="lidar-check"><input data-furnished type="checkbox" checked> Möbel</label></div><canvas class="lidar-canvas" tabindex="0" aria-label="Drehbares 3D-Wohnungsmodell"></canvas><div class="legend">Ziehen zum Drehen · Mausrad oder Regler zum Zoomen · Blau: Fenster</div><div class="lidar-rooms"></div><div class="legend">Raumhöhe ca. '+d.height.toFixed(2).replace('.',',')+' m · LiDAR-Rekonstruktion, kein verbindliches Aufmaß. Öffnungen und Schrankteilung sind angenähert.</div>';
  const find=s=>host.querySelector(s),cv=find('canvas'), cutInput=find('[data-cut]'),zoomInput=find('[data-zoom]'),upperInput=find('[data-upper]'),furnInput=find('[data-furnished]');
@@ -225,8 +225,8 @@ function mount(host,d,walk=false){
   if(walk){az=-Math.PI/2-yaw;el=Math.max(.35,Math.min(1.43,.68-pitch))}
   gl.uniform2f(uni.center,walk?player.x:cx,walk?player.y:cy);const scale=1.85*zoom/(walk?4.6:span), aspect=w/h;gl.uniform4f(uni.view,Math.cos(az),Math.sin(az),Math.sin(el),Math.cos(el));gl.uniform2f(uni.scale,scale/Math.max(1,aspect),scale*Math.min(1,aspect));gl.uniform1f(uni.zcenter,walk?.84:cut*.40);paint(pb,cb,count);if(walk)paint(ap,ac,avatarCount)
  }
- function rebuild(){const m=geometry(d,cut,upper,furnished,ego);count=m.pos.length/3;gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,m.pos,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,cb);gl.bufferData(gl.ARRAY_BUFFER,m.col,gl.STATIC_DRAW);find('[data-cut-label]').textContent=cut.toFixed(2).replace('.',',')+' m';draw()}
- function reset(){if(walk){stop();yaw=0;pitch=-.17;Object.assign(player,initial());player.dir=-Math.PI/2;if(!ego)refreshAvatar()}az=-.60;el=.82;zoom=1;cut=walk&&!ego?.68:defaultCut;upper=true;furnished=true;cutInput.value=cut;zoomInput.value=zoom;upperInput.checked=true;furnInput.checked=true;rebuild()}
+ function rebuild(){const m=geometry(d,cut,upper,furnished,ego&&cut>=d.height);count=m.pos.length/3;gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,m.pos,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,cb);gl.bufferData(gl.ARRAY_BUFFER,m.col,gl.STATIC_DRAW);find('[data-cut-label]').textContent=cut.toFixed(2).replace('.',',')+' m';draw()}
+ function reset(){if(walk){stop();yaw=0;pitch=-.17;Object.assign(player,initial());player.dir=-Math.PI/2;if(!ego)refreshAvatar()}az=-.60;el=.82;zoom=1;cut=defaultCut;upper=true;furnished=true;cutInput.value=cut;zoomInput.value=zoom;upperInput.checked=true;furnInput.checked=true;rebuild()}
  find('[data-preset=orbit]').onclick=()=>{az=-.60;el=.82;draw()};find('[data-preset=top]').onclick=()=>{az=0;el=Math.PI/2;draw()};find('[data-preset=reset]').onclick=reset;
  cutInput.oninput=()=>{cut=+cutInput.value;rebuild()};zoomInput.oninput=()=>{zoom=+zoomInput.value;draw()};upperInput.onchange=()=>{upper=upperInput.checked;rebuild()};furnInput.onchange=()=>{furnished=furnInput.checked;if(walk&&furnished&&!canGo(d,player.x,player.y,true)){Object.assign(player,initial());refreshAvatar()}rebuild()};
  let drag=null;cv.onpointerdown=e=>{if(drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)};
@@ -268,11 +268,11 @@ function mount(host,d,walk=false){
   function mode(first){
    ego=first;stop();pitch=-.17;zoom=1;zoomInput.value=1;
    orbit.setAttribute('aria-pressed',String(ego));top.setAttribute('aria-pressed',String(!ego));
-   cut=ego?d.height:.68;cutInput.value=cut;
+   cut=defaultCut;cutInput.value=cut;
    player.dir=yaw-Math.PI/2;if(!ego)refreshAvatar();rebuild()
   }
   orbit.onclick=()=>mode(true);top.onclick=()=>mode(false);
-  cutInput.closest('label').hidden=true;zoomInput.closest('label').hidden=true;
+  cutInput.closest('label').hidden=false;zoomInput.closest('label').hidden=true;
   const stage=document.createElement('div');stage.className='walkstage';cv.before(stage);stage.appendChild(cv);
   const pad=document.createElement('div');pad.className='joystick';pad.setAttribute('aria-label','Joystick zum Gehen und Drehen');pad.setAttribute('role','group');
   knob=document.createElement('span');pad.appendChild(knob);stage.appendChild(pad);
