@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Wohnung | Raumplanung</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f1ec;color:#292d2a;font:15px system-ui,sans-serif}header{padding:24px max(20px,4vw) 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.04em;margin:0}p{margin:8px 0;color:#666b65}main{margin:0 max(12px,4vw) 20px;display:grid;grid-template-columns: minmax(0,1fr) 230px;gap:14px}.viewer,aside{background:#fffefa;border:1px solid #deded5;border-radius:16px;overflow:hidden}.bar{display:flex;gap:7px;flex-wrap:wrap;padding:12px;border-bottom:1px solid #deded5}button,a.button{appearance:none;border:1px solid #d5d8ce;border-radius:8px;padding:9px 13px;background:#fff;color:#30362d;font:inherit;cursor:pointer;text-decoration:none}button.active{background:#313b30;color:white;border-color:#313b30}canvas{width:100%;height:min(68vh,680px);min-height:360px;display:block;touch-action:none}aside{padding:16px}aside h2{margin:0 0 12px;font-size:16px}.control{margin:18px 0}.control label{display:block;color:#575c51;margin-bottom:5px}input{width:100%;accent-color:#53654c}.room{display:flex;justify-content:space-between;border-bottom:1px solid #e8e7df;padding:9px 0}.hint{font-size:12px;line-height:1.55;padding:0 14px 14px}.downloads{display:grid;gap:8px;margin-top:16px}small{color:#777;display:block;margin-top:12px;line-height:1.5}@media(max-width:760px){main{grid-template-columns:1fr}canvas{height:56vh;min-height:340px}aside{padding:15px}}
+</style></head>
+<body><section id="gate" style="max-width:420px;margin:12vh auto;padding:24px;background:#fffefa;border:1px solid #deded5;border-radius:16px"><h1>3D-Wohnungsmodell</h1><p>Das Modell ist verschlüsselt. Bitte gib das Modellpasswort ein.</p><form id="unlock"><input type="password" id="pw" autocomplete="current-password" required style="padding:12px;border:1px solid #deded5;border-radius:8px;margin:12px 0"><button type="submit">Modell öffnen</button></form><p id="err" role="alert"></p></section><div id="modelui" hidden><header><div><h1>Meine Wohnung</h1><p>LiDAR-basierter Entwurf · ohne bewegliche Möbel</p></div></header>
+<main><section class="viewer"><div class="bar"><button id="mode3" class="active">3D-Modell</button><button id="mode2">2D-Grundriss</button><button id="reset">Zurücksetzen</button><button id="save">Ansicht als PNG</button></div><canvas id="canvas" aria-label="Interaktive Wohnungsansicht"></canvas><p class="hint" id="hint">Ziehen = drehen · Mausrad = Zoom · Schieberegler = Schnitthöhe</p></section><aside><h2>Räume</h2><div id="rooms"></div><div class="control"><label for="height">Wandhöhe: <span id="heightLabel">1,15 m</span></label><input id="height" type="range" min=".25" max="2.53" step=".01" value="1.15"></div><div class="control"><label for="zoom">Zoom</label><input id="zoom" type="range" min=".6" max="2.5" value="1" step=".01"></div><div class="downloads"><a class="button" href="wohnung.obj" download>3D-Modell (.obj)</a><a class="button" href="wohnung.mtl" download>Materialien (.mtl)</a><a class="button" href="wohnung.json" download>Geometrie (.json)</a></div><small>Rekonstruierte, angenäherte Innenmaße. Öffnungen und Schrankteilung sind noch vor Ort zu prüfen. Keine Originalscans oder Raumtexturen gespeichert.</small></aside></main></div>
+<script src="model.enc.js"></script><script>
+document.getElementById('unlock').addEventListener('submit',async e=>{
+ e.preventDefault(); const err=document.getElementById('err');err.textContent='';
+ try {
+  const b64=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0)),m=window.MODEL_ENCRYPTED;
+  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(document.getElementById('pw').value),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(m.salt),iterations:m.iterations,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+  const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(m.iv)},key,b64(m.ct));
+  const result=JSON.parse(new TextDecoder().decode(raw));window.WOHNUNG=result.data;
+  for(const [name,content] of [['wohnung.obj',result.obj],['wohnung.mtl',result.mtl],['wohnung.json',JSON.stringify(result.data,null,2)]]) {
+   const a=document.querySelector('a[download][href="'+name+'"]');
+   a.href=URL.createObjectURL(new Blob([content],{type:name.endsWith('json')?'application/json':'text/plain'}));a.download=name;
+  }
+  document.getElementById('pw').value='';document.getElementById('gate').hidden=true;document.getElementById('modelui').hidden=false;init();
+ }catch(e){err.textContent='Falsches Passwort oder Modell konnte nicht entschlüsselt werden.';}
+});
+function init(){
+const D=window.WOHNUNG, cv=document.querySelector('canvas'), ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+let mode=3,theta=-.65, tilt=.68, zoom=1, cut=1.15,W=0,H=0,dpr=1;
+const colors={wall:'#e4dfd3',wood:'#c9a67c',tile:'#dddcd2',glass:'#aac9d4',frame:'#b9bcb7',cabinet:'#f5efdf',counter:'#555a56'};
+const areas=r=>Math.abs(r.poly.reduce((s,p,i)=>{const q=r.poly[(i+1)%r.poly.length];return s+p[0]*q[1]-p[1]*q[0]},0))/2;
+D.rooms.forEach(r=>{const e=document.createElement('div');e.className='room';e.textContent=r.name;const s=document.createElement('span');s.textContent=areas(r).toLocaleString('de-DE',{maximumFractionDigits:1})+' m²';e.append(s);$('rooms').append(e)});
+function resize(){const b=cv.getBoundingClientRect();W=b.width;H=b.height;dpr=devicePixelRatio||1;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+function polygon(p,fill,stroke='#b8b8ac',lw=.7){ctx.beginPath();p.forEach((v,i)=>i?ctx.lineTo(v[0],v[1]):ctx.moveTo(v[0],v[1]));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}}
+function shade(hex,k){return '#'+[1,3,5].map(i=>Math.round(Math.min(255,parseInt(hex.slice(i,i+2),16)*k)).toString(16).padStart(2,'0')).join('')}
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#f9f8f3';ctx.fillRect(0,0,W,H);
+ const scale=Math.min(W/12,H/9.2)*zoom;
+ if(mode===2){const p=(x,y)=>[W/2+(x-5.2)*scale,H/2+(y-3.5)*scale];
+ for(const r of D.rooms){polygon(r.poly.map(v=>p(...v)),colors[['Küche','Bad','Diele','Abstellnische'].includes(r.name)?'tile':'wood'],null)}
+ for(const w of D.walls){let L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]),a=0;let at=s=>p(w.a[0]+(w.b[0]-w.a[0])*s/L,w.a[1]+(w.b[1]-w.a[1])*s/L);function line(s,e,color,width){const v=at(s),u=at(e);ctx.beginPath();ctx.moveTo(...v);ctx.lineTo(...u);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
+ for(const [s,e,lo,hi,type] of w.openings){line(a,s,'#454940',w.t*scale);if(type==='window')line(s,e,'#82a2b0',3);else line(s,e,'#a9a69b',1);a=e}line(a,L,'#454940',w.t*scale)}
+ for(const c of D.cabinets.filter(c=>c.type==='base')){polygon([[c.x,c.y],[c.x+c.w,c.y],[c.x+c.w,c.y+c.d],[c.x,c.y+c.d]].map(v=>p(...v)),'#f4f0e4','#67695d',1)}
+ ctx.fillStyle='#33362f';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 '+Math.max(9,Math.min(15,scale*.17))+'px system-ui';for(const r of D.rooms){let cen=r.poly.reduce((s,v)=>[s[0]+v[0]/r.poly.length,s[1]+v[1]/r.poly.length],[0,0]);if(r.name==='Abstellnische')continue;ctx.fillText(r.name,...p(...cen))}
+ ctx.fillStyle='#41463d';ctx.fillRect(20,H-27,scale,3);ctx.textAlign='left';ctx.font='12px system-ui';ctx.fillText('1 m',20,H-37);return}
+ const c=Math.cos(theta),s=Math.sin(theta),ct=Math.cos(tilt),st=Math.sin(tilt);
+ const pr=(v)=>{let x=v[0]-5.2,y=v[1]-3.5,u=x*c-y*s,d=x*s+y*c;return [W/2+u*scale,H/2+(d*st-v[2]*ct)*scale+scale*.52,d*ct+v[2]*st]};
+ let faces=[];
+ function face(v,mat,light=1){let p=v.map(pr);faces.push({p,depth:p.reduce((a,b)=>a+b[2],0)/p.length,color:shade(colors[mat],light),stroke:mat==='glass'?'#86a5ab':'#b8b8ac'})}
+ function box(x,y,w,d,z,h,ang,mat){if(h<=0||w<=0||d<=0)return;const c=Math.cos(ang),s=Math.sin(ang);const v=[0,h].flatMap(k=>[[0,0],[w,0],[w,d],[0,d]].map(([u,t])=>[x+u*c-t*s,y+u*s+t*c,z+k]));for(const [idx,light] of [[[0,1,5,4],.85],[[1,2,6,5],.76],[[2,3,7,6],.88],[[3,0,4,7],.78],[[4,5,6,7],1]])face(idx.map(i=>v[i]),mat,light)}
+ for(const r of D.rooms)face(r.poly.map(p=>[...p,0]),['Küche','Bad','Diele','Abstellnische'].includes(r.name)?'tile':'wood');
+ for(const w of D.walls){const dx=w.b[0]-w.a[0],dy=w.b[1]-w.a[1],L=Math.hypot(dx,dy),ang=Math.atan2(dy,dx);let last=0;function seg(a,b,z,h,mat='wall',t=w.t){h=Math.min(z+h,cut)-z;if(h<=0)return;box(w.a[0]+Math.cos(ang)*a+Math.sin(ang)*t/2,w.a[1]+Math.sin(ang)*a-Math.cos(ang)*t/2,b-a,t,z,h,ang,mat)}
+ for(const [a,b,lo,hi,type] of w.openings){seg(last,a,0,w.h);seg(a,b,0,lo);seg(a,b,hi,w.h-hi);if(type==='window'){seg(a,b,lo+.04,hi-lo-.08,'glass',.025);seg(a,b,lo,.04,'frame',.10);seg(a,b,hi-.04,.04,'frame',.10)}last=b}seg(last,L,0,w.h)}
+ for(const o of D.cabinets){if(o.type==='upper'&&cut<1.46)continue;box(o.x,o.y,o.w,o.d,o.z,o.h,0,o.type==='counter'?'counter':'cabinet')}
+ faces.sort((a,b)=>a.depth-b.depth);for(const f of faces)polygon(f.p,f.color,f.stroke,.5);
+}
+function setMode(m){mode=m;$('mode3').classList.toggle('active',m===3);$('mode2').classList.toggle('active',m===2);$('height').disabled=m===2;$('hint').textContent=m===2?'Draufsicht · Schrankpositionen und Raumflächen · Maßstab unten links':'Ziehen = drehen · Mausrad = Zoom · Schieberegler = Schnitthöhe';draw()}
+$('mode3').onclick=()=>setMode(3);$('mode2').onclick=()=>setMode(2);$('height').oninput=e=>{cut=+e.target.value;$('heightLabel').textContent=cut.toFixed(2).replace('.',',')+' m';draw()};$('zoom').oninput=e=>{zoom=+e.target.value;draw()};
+$('reset').onclick=()=>{theta=-.65;tilt=.68;zoom=1;cut=1.15;$('height').value=cut;$('heightLabel').textContent='1,15 m';$('zoom').value=zoom;draw()};
+$('save').onclick=()=>{const a=document.createElement('a');a.download='wohnung-'+mode+'d.png';a.href=cv.toDataURL();a.click()};
+let drag=null;cv.onpointerdown=e=>{if(mode===3){drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)}};cv.onpointermove=e=>{if(drag){theta+=(e.clientX-drag[0])*.009;tilt=Math.max(.15,Math.min(1.45,tilt+(e.clientY-drag[1])*.006));drag=[e.clientX,e.clientY];draw()}};cv.onpointerup=cv.onpointercancel=()=>drag=null;cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.6,Math.min(2.5,zoom*Math.exp(-e.deltaY*.001)));$('zoom').value=zoom;draw()},{passive:false});
+new ResizeObserver(resize).observe(cv);resize();
+}
+</script></body></html>
