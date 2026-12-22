@@ -190,6 +190,7 @@ function render(){
     body='<div class="card">'+svg3D(d)+'<div class="legend">Ziehen zum Drehen · Wände niedrig dargestellt, Möbel mit echter Höhe</div></div>'+listsHTML(d);
   }
   document.getElementById('app').innerHTML='<h1 class="main">Grundriss · Meine Wohnung</h1><p class="sub">Raumplanung – nur ansehen</p><div class="tabs">'+tabs+'</div>'+body;
+  const modelLink=document.createElement('a'); modelLink.href='modell/index.html'; modelLink.textContent='LiDAR-Wohnungsmodell öffnen'; modelLink.style.cssText='display:block;margin:12px 0;padding:12px;border-radius:10px;background:#2f6f4e;color:white;text-align:center;text-decoration:none;font-weight:600'; document.getElementById('app').querySelector('.tabs').insertAdjacentElement('afterend',modelLink);
   document.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>{VIEW=btn.dataset.view;render();}));
   document.querySelectorAll('[data-z]').forEach(btn=>btn.addEventListener('click',()=>{
     const z=+btn.dataset.z; ZOOM=z===0?100:Math.max(50,Math.min(400,ZOOM+z)); render();
