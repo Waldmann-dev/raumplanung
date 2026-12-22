@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Raumplanung</title>
+<style>
+:root{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f4f1ea;color:#222}
+@media(prefers-color-scheme:dark){body{background:#17181a;color:#eee}.card{background:#22242a!important;box-shadow:none!important}input{background:#17181a;color:#eee;border-color:#444!important}}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 40px}
+.card{background:#fff;border-radius:16px;box-shadow:0 2px 14px rgba(0,0,0,.08);padding:22px}
+#gate{max-width:380px;margin:12vh auto 0;text-align:center}
+#gate h1{font-size:26px;margin:0 0 8px}
+#gate p{color:#777;margin:0 0 18px}
+input{width:100%;padding:12px 14px;font-size:17px;border:1px solid #ccc;border-radius:10px;margin-bottom:12px}
+button{width:100%;padding:12px;font-size:17px;border:0;border-radius:10px;background:#2f6f4e;color:#fff;cursor:pointer}
+button:active{opacity:.85}
+#err{color:#c0392b;min-height:22px;margin-top:10px;font-weight:600}
+h1.main{font-size:26px;margin:4px 0 2px}
+.sub{color:#888;margin:0 0 16px}
+svg{width:100%;height:auto;display:block;background:#fbf9f4;border-radius:12px}
+@media(prefers-color-scheme:dark){svg{background:#1d1f24}}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+h2{font-size:18px;margin:0 0 10px}
+ul{margin:0;padding-left:20px;line-height:1.65}
+.legend{color:#888;font-size:13px;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="gate" class="card">
+    <h1>Raumplanung</h1>
+    <p>Diese Seite ist passwortgeschützt.</p>
+    <form id="f">
+      <input id="pw" type="password" autocomplete="current-password" placeholder="Passwort" autofocus>
+      <button type="submit">Ansehen</button>
+      <div id="err" role="alert"></div>
+    </form>
+  </div>
+  <div id="app" hidden></div>
+</div>
+<script>
+const SALT="vBzk+4v4yQrgTT3ASdNL0Q==", IV="i3xm8rnIZ6ZYd8m3", CT="RjcnUOlqmPmju15Wnw9OV4LT88ZRLDgyHCuOwKE5rE2sEsspB+MlafDDfxUxjFnvmUjpwsHVNSxuSc3XIlfTDYm6gYAJbRrhMs0fSYoIEAv3vkhEcywvUKxflugQ5X+PiQGEviTVzNeHCdQAlMl8jD4f2ljZEaZM4s+rjdC4yPAFMqv9/vZeEA/f/n2tw9BLLrcgiXfFwf+JhFvrrfzoYeI6gqYl7Kw1LyDr7be7GyHf2wJU02BiWL59bSUW09wN1m4l//t4lQbBan2g9gv0gI5xcW6Dd+3TiqdBREog6GedQgnsFIbX3hBRIOpSicGLepo8awlbi/4sqeraKwrbANoyXT92W/cXBs0T1R8/pBD+fkRP5br2N2NsvJTIky+Ggzc4UQRgbXAbXXBHpnNr50glVahIcyFaBxm4RXUk3F3kJmxQMc6GPejAeoHv0RUGPnHVfDejVrT5IoSI/nBuVGt/vqleks29XrxgmStW0Fip7cDdt2EjaEWwa9GUF3G9KZDztEv/bXgp63l5ZpxZwMWpDKEe3eNHxqEmPErm0dvtPVHJ46RqzohB9dAAwxnjuE32Yi6h4zpHMxgrocGiH5NowMlAUkGFqlos7P1xC+/TuiIERI2eW1DtftiY05FvIOfFCs2d/RJAD839yyiFaIuSDNYEoGqc8sUbY876ekeSvJA5IXqNuwDJkrHjhBT14waUdGSXNpk1HRF+mllfrFQU7eM2cnfI93Bs+Zj4M3bIcgYtnOu+U0hIUd4RKEOC+oprD0rpXL0Nt6oNeSLIUgplbq5NYVI+mLPTCBpZi0Yyu7Dlh40GCuxMm0eOEG3bd0++WkHh372rxfl4Bgz7ckrAg5U/bpo18Ssn/iPiN+dF7kUDt6D/mFH1ZXy2r13ZxZ4u09QWMeEFgxdpwVe9rFtU1QO+ntXnVdmgYbLDl1LevOip1E9ULB4X4j89t2HIQNyeecxQO9eFcbVGU86Xqbt79gqZ25y94jG0tDAA8qcHfohnDQkDrKt7qDtFO9OXy2XqUS7CJ+HoDY78hi1tGdXy7yNWlwUFOROTzBVI54lUYGXtH525rIabGt3vnG5EMfMGg6OhEF/zYhS5cfgOonTLHDhS1BnUwVVzv799fvGVUF6E5af4ECtyeUIEXdBd5rPgm2m/Ii1fyhDmMEf3b2MrF4KMSDhijB4I9ATQhmIgrblpkbUZlQRjnnijck4YrbLG0/TI5Co2L0yCyG0VR+RQ2QvdzswvWy2bWX4YPFNS0PmHXfUflQHqeML++doR1JZ+SHgo2q5pupWAejpCmwSjqB6irSJAK8xv3w0nGxN7KiKiXt4pwEBVeQeVOT7xS1ldHIUz9SP6kUm/8MLX0rZrBSOSeiku1O4IgrkkmSg0ttkgpipGf6vrj6MRYWRjrCUD0/EvOYJlzsvtHD54YLaOkOPiW6bOBOiweCac5wyMEZhFyF8qjqzUsIBa1B47xKdpmxcLXStWA1j/ocDlk7stsfguVRuyuiCAmF5KlKnjTXpwJD57FHu6nDaicApGYc8IsW6n2q3onQRvyLVfYhqfO9UxmfRSE5rBXMH1R1Sis4f7wXc126SniUieZV2SuVstf84wXdhAiO+HJQIqKDzd6QR+sIVYR4fmDY1e+g+7TOJAiI2tmGFk5Q7NEB5f0sqyshGtcUZdKg1Lk2o7pLl4OzAAnlrUc9dpQ02ZrBRwMGkC9RAXLB2YoAoS/wLRkPOW/9ADrBCkN8d9IcEo78CnBKpLwYnoEh/8AZWZ0yXD3bEzVacQjJDgivjak/u3Sla44t29yqqu/cC733klJnOTjrAt5JL1E07IF8t2qh6DGWQTa1PSELeZktIpPZ83eYnVcM1IrPj4equY7WEutb65s+r7sSZbD31MBfYOQ34TZ2MVyB1i9P0pEeXqi0Z34SRNe+qfmuGyVz42/fEejOIPYT+CLJBC4lb7sfX4JPm1jgwhtSqOw8kiAcvOloCzNbUaAL0Jx2j7nNWNr+8/40Jfihvc93o5cjWiugmja7z3K/3o6wG2Bnyz+x5E37LxTJ6rwpuQzDUZXyqmgMbNO9+/KYSfsGsDCsqzEqMvvgKCDGJ/A3ZAd+TCehyq6P/wI20Z7CH9yVFg/AyiwXm582MNXc+IXX7lwOF11IG0DcULYPbxPAChYheUwiJd+vel3DxO7iYblP/+ZS9qcAYtUe8LeZBzQaWjHZYjv+AWiNMqdzLJqkhlaERntpzquP/SPbaajuCvZdAeY6zhbtBwX4J4VN3fo1Ed3+NJsSpNoPK31Dpkt6IOucXMyzHk7dV6huOqnlHBRs+wdD0iM9aRqmMrI2aXor23beiA0PNmk3CunVPx8X78+w4iwfxvwxlLkzOkIgarxi4aBq4ZY2AF+eM8R6pSpy3LJ6FsKEFOgwT01virJc0eN6rZcZbojvDIm8ApyU88RZhqGaRgxx9L9ZKUFptb19DRS3vR7vTJfdCFM/yMLFuyyFe8XqPXZeUYDMNoSeS8u87P6QNjlfitslRDFKQQau6RW7dhKRPxeFdBXCpnTnnuplI9vP7GkvevKgWV/0lO04nsv3sHkqlAzaaLh0vnI4qYCYde1++9pvmTE9uygnanfkccqjuwy4jt0+Nu4KCNX37SQstr7mzc6nPl27q7i5FawEEfhHSaxMtJuT2SQyeOBjEQq0dMnB96avqNcNMzrq5miT687cW+NqlauTKbsvXlH2dBoC1uAWjRysKHc7zB0SPrNiJXp+pq5bzrnXQqnBbsvrjlW9rqcGHyaSRWRD4QOoZOTuR3k5Zqc4uJzrhM93VwqD+AJt6UxBcqj2oxKrwCneowyaB8XlYguLSl07WayJGIpSnUl//SmPr9NmwWzgqgkxF46g05n3JNL85CXq/RIlcC7RNT4zrJ/bpBZflC3+GtXlnxfLld8pOWmEj+QcPFJJw8EfXSt6R8hETJJ/f94TP9A8852vd+NdamOzw4d45S+tcnS/1CNzM5JeKkO0d20MHOkp2znRaeBjd/ugSPolyPPJsza4fZRqWosN+eSVNYvRMH+1sZAvjrcE4JOjWAaI6/EK6BPeLuAVOPIIUQhIW6AmStcgsx6VdNkp0Tlxoh44/0xyFyJaTzuS+n83zYhT0MiCllMRlynjwT3DooSVgjdUkDQ0zD+ORs4EAg3FTGiE2aoabnzhxz0vio+4xJnNWN/p3wFFaog1wF/jTfzpJ4GT6QqwJE5LkP3bLAh4BZTdwz59CTP0KBHt2DhQnMBEGouAkdZbDl82mow73oPy6gqhT1mzyPgPcgjZ6sTswZyu64iXf50JLOu9j8ZnsLAaooofW21As1ewezajC6z3Rr0gZO/2j/7AM/85/k+OQB/AL1kt7dpNstGL5b8laf+CIkb/EvgYSN94vmUXmQTyqZNDfmmhzQK6GtBf1Pc+iLT824yy+1RtuTwpuWb2P4G6L1mVqsSJTQFCQ1BBq04Xm4uX4Kuk+8KRyT2+lrj+BT5FQYdw66Vz44kZxwfBp2zvkLuaHYrisZDrqmQTmuVypUSKC8ryU+ZsHWLlYvCUrepDW7MLgGLYdas1zOyM5bE/RTMfBijhkc7lrCF7hi5pNww0FVb4tENWf34pcFwuu+y2Ez2uG/rJ6nswGjcS/4NhkUSdfdp2uZ0EBynpkhxxFVvUdgL2mVwzh4XeogW6VkE29dPgxHcB1dJa9cpxbmXYh5cpUPGhWhecliREDmHDkRHK/iO6QXS+KxANSGlg3vKJpghWa/1bnPvUdTXmMYPken9Nh7xfVcazEVsaWDMo1c+MDHyXVe9TmNyJGXOQcaznRL4cfvRYLuNEdkj7jye9vrNmfW5XHzdgDmJF2jp4/6Kh1n8Nm1q5Y42NAwjEtPbTB7ZvTy4JZfTZ+7Km3RXyc5U8KXAk7mFh2+89wZA/LmQbky9KFHOpeNDrzbGaxDOWKaFckLdhUOMeHLYO6hsHJy4uJurKS+A5ruH1KZ74/FOGfz70acNTFdNu8G9bSaGxmZrmXWDZnOPDrfBmxZBFnLCfGmCNcX0NH7f9hqq8MDglCyoeCjfpo5d9BuWutmrMunEhOw1QZgBvcKF4hrHZyvvc5REaxqvaNs6wzPkAQFlXqBwjbD5tU9oRDI9A4V4Q0iSXibw7L+x4Ljf5LRVl7bv3xhZleVraf1XDI0sliTy7DDB6W6NVFa0z9hEEiCRUnDiP3EhxUNT/uO1g2hEFVHheEns4yjrP6HZGNebsr3KFY/3SBZrGbRiGme5QScu+rBLdLZyIyZFEbUooSbNLvvsYKRD9nqmb1W5qZSEabvWR8iUfPd1fBqk8ScGpmzwL914N9ujmeHAGOhK5Hp5Ge1poCmeRGH80CXWRBoKCb41ym9DG+oibbyEdGW8srXqKmXQx5QJ7f1CGOD+CKWlL0GkcEoq+Mfrckn8f4Af3NHVYI5zZNoyo+TlmzUuFPH12xiK/r5NfQ+ktrYIi1e2z2ATkkiVFrH9WCVM31AeA0k61TFzjMzFAWiN1Xt2iMY0WGFLR2buqVySpiJNqBnDvb4nAgbL7pX4LX/p0b4IM8jfN71tb8+xyiOBsigqjFKiCxHXbFATbwtJlTwEKuT3HNOW3vFn/eKp1dw1G2G72dvtVBEnWTAo16p+jYnSDONp4y98158I/J1Ppv9gfXTFPyqnOnFLhfkeiZ8/oT6dIPiVlJEo3/PfEROjT9CQueawx87FtYSmPaNLTsfq7mw5ZRAwtZZ9i+YwnQwt2vzPcw1YFgcSQD/DYsczQf976glxC77McPOb6a4d4kAiGQ7XlnddBGqjScdGLw5XR1H+dL9VmzfSwBDXgWy0hWVXDUEHlcyQ+lxHRpyo6rwmJ3ciHH7+GYX3qXDeP0bC8UeNs2j0rwxiYh3cWRCAbla2XvggFA=", ITER=210000;
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>String(Math.round(n*100)/100).replace('.',',');
+async function unlock(pw){
+  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(SALT),iterations:ITER,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(IV)},key,unb64(CT));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function render(d){
+  const fills=['#dcead9','#f6e3c5','#dbe6f4','#efe9dc','#d7ecec','#f3d9d9'];
+  const roomName=id=>(d.rooms.find(r=>r.id===id)||{}).name||'';
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  d.rooms.forEach(r=>r.geometry.points.forEach(p=>{minX=Math.min(minX,p[0]);minY=Math.min(minY,p[1]);maxX=Math.max(maxX,p[0]);maxY=Math.max(maxY,p[1]);}));
+  const pad=0.45, W=maxX-minX+pad*2, H=maxY-minY+pad*2+0.55;
+  const X=v=>v-minX+pad, Y=v=>v-minY+pad;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Grundriss">';
+  // 1m grid
+  for(let gx=Math.ceil(minX);gx<=maxX;gx++) s+='<line x1="'+X(gx)+'" y1="'+Y(minY)+'" x2="'+X(gx)+'" y2="'+Y(maxY)+'" stroke="#00000012" stroke-width="0.015"/>';
+  for(let gy=Math.ceil(minY);gy<=maxY;gy++) s+='<line x1="'+X(minX)+'" y1="'+Y(gy)+'" x2="'+X(maxX)+'" y2="'+Y(gy)+'" stroke="#00000012" stroke-width="0.015"/>';
+  d.rooms.forEach((r,i)=>{
+    const pts=r.geometry.points.map(p=>X(p[0])+','+Y(p[1])).join(' ');
+    s+='<polygon points="'+pts+'" fill="'+fills[i%fills.length]+'" stroke="#4a4a4a" stroke-width="0.055" stroke-linejoin="round"/>';
+  });
+  // windows
+  d.rooms.forEach(r=>r.geometry.windows.forEach(w=>{
+    const a=w.angle*Math.PI/180, dx=Math.cos(a)*w.len/2, dy=Math.sin(a)*w.len/2;
+    s+='<line x1="'+(X(w.x)-dx)+'" y1="'+(Y(w.y)-dy)+'" x2="'+(X(w.x)+dx)+'" y2="'+(Y(w.y)+dy)+'" stroke="#5b9bd5" stroke-width="0.13" stroke-linecap="round"/>';
+    s+='<line x1="'+(X(w.x)-dx)+'" y1="'+(Y(w.y)-dy)+'" x2="'+(X(w.x)+dx)+'" y2="'+(Y(w.y)+dy)+'" stroke="#eaf4fd" stroke-width="0.05" stroke-linecap="round"/>';
+  }));
+  // doors: leaf + swing arc
+  d.rooms.forEach(r=>r.geometry.doors.forEach(dr=>{
+    const la=dr.leafAngle*Math.PI/180, ga=dr.gapAngle*Math.PI/180;
+    const lx=X(dr.hx)+Math.cos(la)*dr.width, ly=Y(dr.hy)+Math.sin(la)*dr.width;
+    const gx=X(dr.hx)+Math.cos(ga)*dr.width, gy=Y(dr.hy)+Math.sin(ga)*dr.width;
+    let sweep=((dr.gapAngle-dr.leafAngle)%360+360)%360; const large=sweep>180?1:0;
+    s+='<path d="M '+lx+' '+ly+' A '+dr.width+' '+dr.width+' 0 '+large+' 1 '+gx+' '+gy+'" fill="none" stroke="#999" stroke-width="0.02" stroke-dasharray="0.07 0.05"/>';
+    s+='<line x1="'+X(dr.hx)+'" y1="'+Y(dr.hy)+'" x2="'+lx+'" y2="'+ly+'" stroke="#8a6d3b" stroke-width="0.045" stroke-linecap="round"/>';
+  }));
+  // furniture (x,y = center)
+  d.furniture.forEach(f=>{
+    s+='<g transform="rotate('+(f.rotation||0)+' '+X(f.x)+' '+Y(f.y)+')">';
+    s+='<rect x="'+(X(f.x)-f.w/2)+'" y="'+(Y(f.y)-f.h/2)+'" width="'+f.w+'" height="'+f.h+'" rx="0.05" fill="'+(f.fixture?'#cbb59a':'#b7c9a8')+'" fill-opacity="0.9" stroke="#556b2f" stroke-width="0.025"/>';
+    s+='</g>';
+    const words=f.name.split(' ');
+    const lines=[]; let cur='';
+    words.forEach(w=>{ if((cur+' '+w).trim().length>14&&cur){lines.push(cur);cur=w;} else cur=(cur+' '+w).trim(); });
+    if(cur)lines.push(cur);
+    const fs=Math.min(0.21,Math.max(0.13,Math.min(f.w,f.h)*0.32));
+    lines.forEach((ln,i)=>{
+      s+='<text x="'+X(f.x)+'" y="'+(Y(f.y)+(i-(lines.length-1)/2)*fs*1.15)+'" font-size="'+fs+'" text-anchor="middle" dominant-baseline="middle" fill="#2e3d23" font-weight="600">'+esc(ln)+'</text>';
+    });
+  });
+  // room labels on top
+  d.rooms.forEach(r=>{
+    s+='<text x="'+X(r.geometry.labelX)+'" y="'+(Y(r.geometry.labelY)-0.14)+'" font-size="0.3" text-anchor="middle" fill="#333" font-weight="700">'+esc(r.name)+'</text>';
+    s+='<text x="'+X(r.geometry.labelX)+'" y="'+(Y(r.geometry.labelY)+0.2)+'" font-size="0.22" text-anchor="middle" fill="#666">'+esc(r.areaLabel)+'</text>';
+  });
+  // scale bar 2m
+  const sy=Y(maxY)+0.38;
+  s+='<g stroke="#555" stroke-width="0.03"><line x1="'+X(minX)+'" y1="'+sy+'" x2="'+(X(minX)+2)+'" y2="'+sy+'"/><line x1="'+X(minX)+'" y1="'+(sy-0.09)+'" x2="'+X(minX)+'" y2="'+(sy+0.09)+'"/><line x1="'+(X(minX)+1)+'" y1="'+(sy-0.09)+'" x2="'+(X(minX)+1)+'" y2="'+(sy+0.09)+'"/><line x1="'+(X(minX)+2)+'" y1="'+(sy-0.09)+'" x2="'+(X(minX)+2)+'" y2="'+(sy+0.09)+'"/></g>';
+  s+='<text x="'+(X(minX)+1)+'" y="'+(sy+0.3)+'" font-size="0.2" text-anchor="middle" fill="#555">0 — 1 — 2 m</text>';
+  s+='</svg>';
+  const roomList=d.rooms.map(r=>'<li><strong>'+esc(r.name)+'</strong> – '+esc(r.areaLabel)+'</li>').join('');
+  const furnList=d.furniture.map(f=>'<li><strong>'+esc(f.name)+'</strong> ('+esc(roomName(f.roomId))+') – '+fmt(f.w)+' × '+fmt(f.h)+' m'+(f.rotation?', gedreht '+f.rotation+'°':'')+'</li>').join('');
+  document.getElementById('app').innerHTML=
+    '<h1 class="main">Raumplanung</h1><p class="sub">Grundriss mit Möblierung – nur ansehen</p>'+
+    '<div class="card">'+s+'<div class="legend">Blau: Fenster · Braun gestrichelt: Tür mit Öffnungsrichtung · Raster: 1 m</div></div>'+
+    '<div class="cols"><div class="card"><h2>Räume</h2><ul>'+roomList+'</ul></div>'+
+    '<div class="card"><h2>Möbel</h2><ul>'+furnList+'</ul></div></div>';
+}
+document.getElementById('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const err=document.getElementById('err'); err.textContent='';
+  try{
+    const d=await unlock(document.getElementById('pw').value);
+    document.getElementById('gate').hidden=true;
+    const app=document.getElementById('app'); app.hidden=false;
+    render(d);
+  }catch(_){ err.textContent='Falsches Passwort. Bitte erneut versuchen.'; }
+});
+</script>
+</body>
+</html>
