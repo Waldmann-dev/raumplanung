@@ -184,7 +184,65 @@ function canGo(d,x,y,show=true){
  }
  return true
 }
+function wanderer(d,p){
+ const wc=d.fixtures.find(o=>o.kind==='wc'),step=.1;
+ const cells=new Map(),key=(x,y)=>x+':'+y;
+ const points=d.rooms.flatMap(r=>r.poly);
+ const maxX=Math.ceil(Math.max(...points.map(a=>a[0]))/step),maxY=Math.ceil(Math.max(...points.map(a=>a[1]))/step);
+ for(let i=0;i<=maxX;i++)for(let j=0;j<=maxY;j++){
+  const x=i*step,y=j*step;
+  if(canGo(d,x,y,true))cells.set(key(i,j),{i,j,x,y,edges:[]})
+ }
+ for(const a of cells.values())for(const [di,dj] of [[1,0],[0,1],[1,1],[1,-1]]){
+  const b=cells.get(key(a.i+di,a.j+dj));
+  if(!b||!canGo(d,(a.x+b.x)/2,(a.y+b.y)/2,true))continue;
+  if(di&&dj&&(!cells.has(key(a.i+di,a.j))||!cells.has(key(a.i,a.j+dj))))continue;
+  a.edges.push(b);b.edges.push(a)
+ }
+ function nearest(x,y,options){let node,best=Infinity;for(const a of options){const dist=Math.hypot(x-a.x,y-a.y);if(dist<best){best=dist;node=a}}return node}
+ const origin=nearest(p.x,p.y,cells.values()),available=[origin],visited=new Set(available);
+ for(const a of available)for(const b of a.edges)if(!visited.has(b)){visited.add(b);available.push(b)}
+ const seat=wc&&nearest(wc.x+wc.w/2,wc.y+wc.d+.26,available);
+ let route=[],current=origin,rest=0,phase=0,sitTime=0,nextVisit=32+Math.random()*32,visit=false;
+ function choose(){
+  visit=!!seat&&nextVisit<=0;
+  let goal=seat;
+  if(!visit)for(let i=0;i<25;i++){
+   goal=available[Math.floor(Math.random()*available.length)];
+   if(Math.hypot(goal.x-p.x,goal.y-p.y)>2)break
+  }
+  const queue=[current],prev=new Map([[current,null]]);
+  for(const a of queue){if(a===goal)break;for(const b of a.edges)if(!prev.has(b)){prev.set(b,a);queue.push(b)}}
+  for(let a=goal;a!==current;a=prev.get(a))route.push(a);
+  route.reverse();
+ }
+ return dt=>{
+  nextVisit-=dt;
+  if(sitTime>0){
+   sitTime=Math.max(0,sitTime-dt);
+   const k=Math.min(1,(6-sitTime)/.8,sitTime/.8);p.sit=k*k*(3-2*k);
+   p.x=seat.x+(wc.x+wc.w/2-seat.x)*p.sit;
+   p.y=seat.y+(wc.y+wc.d*.52-seat.y)*p.sit;
+   p.dir=0;p.step=0;if(!sitTime){nextVisit=65+Math.random()*70;rest=.6}return
+  }
+  if(rest>0){rest-=dt;return}
+  if(!route.length)choose();
+  let budget=dt*.85;
+  while(route.length&&budget>0){
+   const b=route[0],x=b.x-p.x,y=b.y-p.y,l=Math.hypot(x,y);
+   if(l<.00001){current=route.shift();continue}
+   const delta=Math.atan2(-x,y)-p.dir;
+   p.dir+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*10);
+   const ds=Math.min(l,budget);budget-=ds;p.x+=x*ds/l;p.y+=y*ds/l;phase+=ds*7;
+   if(ds===l)current=route.shift()
+  }
+  p.step=route.length?Math.sin(phase):0;
+  if(!route.length){if(visit)sitTime=6;else rest=.6+Math.random()*2}
+ }
+}
+
 function avatar(p){
+ const sit=p.sit||0;
  const pos=[],col=[],C=Math.cos(p.dir),S=Math.sin(p.dir),step=p.step;
  const skin=[.88,.65,.52],white=[.99,.98,.95],shorts=[.13,.15,.20],hair=[.28,.19,.15],shoe=[.29,.37,.48],metal=[.77,.62,.40];
  function ball(x,y,z,w,l,h,color,tilt=0,n=10){
@@ -193,7 +251,7 @@ function avatar(p){
    const a=Math.PI*(i/6-.5),row=[];
    for(let j=0;j<n;j++){
     const b=j*2*Math.PI/n,u=Math.cos(a)*Math.cos(b),v=Math.cos(a)*Math.sin(b),k=Math.sin(a);
-    const X=x+w*u,Y=y+l*v*A-h*k*B,Z=z+l*v*B+h*k*A;
+    const X=x+w*u,Y=y+l*v*A-h*k*B,Z=z+l*v*B+h*k*A-(z>=.88?.35*sit:0);
     row.push([p.x+C*X-S*Y,p.y+S*X+C*Y,Z,.82+.16*k+.09*v-.065*u])
    }rings.push(row)
   }
@@ -213,11 +271,11 @@ function avatar(p){
  ball(0,.158,1.696,.021,.005,.004,metal);
  for(const side of [-1,1]){
   const t=side*step,x=.096*side;
-  ball(x,.058*t,.765,.10,.118,.218,shorts,t*.30);
-  ball(x,.126*t,.449,.065,.067,.196,skin,-t*.04);
-  ball(x,.143*t,.221,.055,.059,.117,white);
-  ball(x,.052+.15*t,.104,.079,.139,.074,shoe);
-  ball(x,.055+.15*t,.045,.08,.144,.024,white);
+  ball(x,.058*t+.17*sit,.765-.235*sit,.10,.118,.24,shorts,t*.30+sit*1.52);
+  ball(x,.126*t+.34*sit,.449-.085*sit,.065,.067,.196,skin,-t*.04);
+  ball(x,.143*t+.34*sit,.221,.055,.059,.117,white);
+  ball(x,.052+.15*t+.34*sit,.104,.079,.139,.074,shoe);
+  ball(x,.055+.15*t+.34*sit,.045,.08,.144,.024,white);
   ball(.212*side,-.036*t,1.327,.080,.094,.155,white,-.25*t);
   ball(.249*side,-.12*t,1.075,.048,.052,.194,skin,-.29*t);
   ball(.252*side,-.177*t,.888,.044,.057,.073,skin);
@@ -259,7 +317,7 @@ function mount(host,d,walk=false){
    gl.uniform2f(uni.scale,f*h/w,f);gl.uniform1f(uni.zcenter,1.69);paint(pb,cb,count);return
   }
   if(walk){az=-Math.PI/2-yaw;el=Math.max(.35,Math.min(1.43,.68-pitch))}
-  gl.uniform2f(uni.center,walk?player.x:cx,walk?player.y:cy);const scale=1.85*zoom/(walk?4.6:span), aspect=w/h;gl.uniform4f(uni.view,Math.cos(az),Math.sin(az),Math.sin(el),Math.cos(el));gl.uniform2f(uni.scale,scale/Math.max(1,aspect),scale*Math.min(1,aspect));gl.uniform1f(uni.zcenter,walk?.84:cut*.40);paint(pb,cb,count);if(walk)paint(ap,ac,avatarCount)
+  gl.uniform2f(uni.center,walk?player.x:cx,walk?player.y:cy);const scale=1.85*zoom/(walk?4.6:span), aspect=w/h;gl.uniform4f(uni.view,Math.cos(az),Math.sin(az),Math.sin(el),Math.cos(el));gl.uniform2f(uni.scale,scale/Math.max(1,aspect),scale*Math.min(1,aspect));gl.uniform1f(uni.zcenter,walk?.84:cut*.40);paint(pb,cb,count);if(avatarCount)paint(ap,ac,avatarCount)
  }
  function rebuild(){const m=geometry(d,cut,upper,furnished,ego&&cut>=d.height);count=m.pos.length/3;gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,m.pos,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,cb);gl.bufferData(gl.ARRAY_BUFFER,m.col,gl.STATIC_DRAW);find('[data-cut-label]').textContent=cut.toFixed(2).replace('.',',')+' m';draw()}
  function reset(){if(walk){stop();yaw=0;pitch=-.17;Object.assign(player,initial());player.dir=-Math.PI/2;if(!ego)refreshAvatar()}az=-.60;el=.82;zoom=1;cut=defaultCut;upper=true;furnished=true;cutInput.value=cut;zoomInput.value=zoom;upperInput.checked=true;furnInput.checked=true;rebuild()}
@@ -300,14 +358,14 @@ function mount(host,d,walk=false){
   window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',stop);
   document.addEventListener('visibilitychange',stop);
   const orbit=find('[data-preset=orbit]'),top=find('[data-preset=top]');
-  orbit.textContent='Ego';top.textContent='Figur';
+  orbit.remove();top.remove();
   function mode(first){
    ego=first;stop();pitch=-.17;zoom=1;zoomInput.value=1;
    orbit.setAttribute('aria-pressed',String(ego));top.setAttribute('aria-pressed',String(!ego));
    cut=defaultCut;cutInput.value=cut;
    player.dir=yaw-Math.PI/2;if(!ego)refreshAvatar();rebuild()
   }
-  orbit.onclick=()=>mode(true);top.onclick=()=>mode(false);
+  
   cutInput.closest('label').hidden=false;zoomInput.closest('label').hidden=true;
   const stage=document.createElement('div');stage.className='walkstage';cv.before(stage);stage.appendChild(cv);
   const pad=document.createElement('div');pad.className='joystick';pad.setAttribute('aria-label','Joystick zum Gehen und Drehen');pad.setAttribute('role','group');
@@ -325,6 +383,18 @@ function mount(host,d,walk=false){
   pad.onpointermove=steer;pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=release;
   find('.legend').textContent='Joystick zum Gehen und Drehen · Wischen zum Umsehen · WASD am Computer';
   mode(true);
+ }
+ if(!walk){
+  const advance=wanderer(d,player);let previous=0;
+  function animate(now){
+   if(dead)return;
+   if(now-previous>=40){
+    advance(Math.min(.05,(now-previous)/1000));previous=now;
+    refreshAvatar();draw()
+   }
+   frame=requestAnimationFrame(animate)
+  }
+  refreshAvatar();frame=requestAnimationFrame(animate)
  }
  const ro=new ResizeObserver(draw);ro.observe(cv);rebuild();
  return ()=>{dead=true;document.removeEventListener('visibilitychange',stop);ro.disconnect();cancelAnimationFrame(frame);window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',stop);gl.deleteBuffer(ap);gl.deleteBuffer(ac);gl.deleteBuffer(pb);gl.deleteBuffer(cb);gl.deleteProgram(prog);gl.deleteShader(v);gl.deleteShader(f)};
@@ -383,7 +453,7 @@ function planLists(d){
  return '<div class="cols"><div class="card"><h2>Räume</h2><ul>'+room+'</ul></div><div class="card"><h2>Möbel</h2><ul>'+objects+'</ul></div></div>';
 }
 
-window.Raumplanung3D={canGo,avatar,mount,geometry,triangulate,plan,planLists};
+window.Raumplanung3D={wanderer,canGo,avatar,mount,geometry,triangulate,plan,planLists};
 })();
 </script>
 <script>
