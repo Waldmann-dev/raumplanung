@@ -128,6 +128,7 @@ function geometry(d,cut,upper,furnished=true,ceiling=false){
    }
   })
  }
+ const gardenCount=pos.length/3;
  for(const r of d.rooms){const p=r.poly.map(a=>[...a,0]);for(const t of triangulate(r.poly)){tri(...t.map(i=>p[i]),r.material,1);if(ceiling)tri(...t.map(i=>[...r.poly[i],d.height]),'wall',1.06)}
   for(let i=0;i<p.length;i++){let a=p[i],b=p[(i+1)%p.length];quad(a,b,[b[0],b[1],-.08],[a[0],a[1],-.08],r.material,.80)}
  }
@@ -261,7 +262,7 @@ function geometry(d,cut,upper,furnished=true,ceiling=false){
    }
   }
  }
- return {pos:new Float32Array(pos),col:new Float32Array(col)};
+ return {pos:new Float32Array(pos),col:new Float32Array(col),gardenCount};
 }
 function canGo(d,x,y,show=true){
  const r=.175;
@@ -546,7 +547,7 @@ const ideas={
 function designTools(host,d,focus,light){
  const bar=document.createElement('div');
  bar.className='scheme';
- bar.innerHTML='<div class="scene"><strong>Warm minimalistisch</strong><div><button>Tag</button><button>Abend</button></div></div><div class="spaces"></div>';
+ bar.innerHTML='<div class="scene"><strong>Warm minimalistisch</strong><div><button>Tag</button><button>Nacht</button></div></div><div class="spaces"></div>';
  host.prepend(bar);
  const info=document.createElement('div');info.className='concept';host.querySelector('canvas').after(info);
  const switches=bar.querySelectorAll('button');
@@ -578,54 +579,25 @@ function designTools(host,d,focus,light){
 function mount(host,d,walk=false,styled=false){
  if(styled)d={...d,styled,furniture:d.design.furniture};
  d={...d,outside:walk};
- let focusRoom=null,evening=true,restore=null;
+ let focusRoom=null,evening=styled,restore=null;
+ const lighting=!walk;
  const initial=()=>({x:d.spawn[0],y:d.spawn[1],dir:.60,step:0}),player=initial();
  let ego=walk,yaw=0,pitch=-.17;const defaultCut=walk?.35:Math.min(1.18,d.height);
 
  host.innerHTML='<div class="lidar-tools"><button data-preset="orbit">3D</button><button data-preset="top">Draufsicht</button><button data-preset="reset">Zurücksetzen</button><label>Wandhöhe <output data-cut-label></output><input data-cut type="range" min=".25" max="'+d.height+'" value="'+defaultCut+'" step=".01"></label><label>Zoom<input data-zoom type="range" min=".65" max="2.3" step=".01" value="1"></label><label class="lidar-check"><input data-upper type="checkbox" checked> Oberschränke</label><label class="lidar-check"><input data-furnished type="checkbox" checked> Möbel</label></div><canvas class="lidar-canvas" tabindex="0" aria-label="Drehbares 3D-Wohnungsmodell"></canvas><div class="legend">Ziehen zum Drehen · Mausrad oder Regler zum Zoomen · Blau: Fenster</div><div class="lidar-rooms"></div><div class="legend">Raumhöhe ca. '+d.height.toFixed(2).replace('.',',')+' m · LiDAR-Rekonstruktion, kein verbindliches Aufmaß. Öffnungen und Schrankteilung sind angenähert.</div>';
  let portrait=0,spin=0;
- if(!walk&&!styled)host.querySelector('.lidar-tools').insertAdjacentHTML('beforeend','<button type="button" data-yard>Garten</button>');
+ if(!walk&&!styled)host.querySelector('.lidar-tools').insertAdjacentHTML('beforeend','<button type="button" data-yard aria-pressed="false">Garten</button><button type="button" data-day aria-pressed="true">Tag</button><button type="button" data-night aria-pressed="false">Nacht</button>');
  if(!walk)host.querySelector('.lidar-tools').insertAdjacentHTML('beforeend','<button type="button" data-portrait>Figur</button><button type="button" data-face>Gesicht</button><button type="button" data-hd>HD mit Foto</button><input hidden type="file" accept="image/*" data-local>');
  const find=s=>host.querySelector(s),cv=find('canvas'), cutInput=find('[data-cut]'),zoomInput=find('[data-zoom]'),upperInput=find('[data-upper]'),furnInput=find('[data-furnished]');
- if(d.garden&&d.outside){
-  const g=d.garden;
-  for(const t of triangulate(g.poly))tri(...t.map(i=>[...g.poly[i],-.052]),'grass');
-  const [x,y,w,h]=g.patio;
-  box(x,y,w,h,-.06,.04,0,'joint');
-  paving(g,(a,b,c,e)=>box(a,b,c,e,-.025,.024,0,'stone'));
-  // Deterministic tufts and overlapping foliage along the scanned garden edge.
-  let seed=217;
-  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-  const xs=g.poly.map(p=>p[0]),ys=g.poly.map(p=>p[1]),left=Math.min(...xs),top=Math.min(...ys),W=Math.max(...xs)-left,H=Math.max(...ys)-top;
-  for(let i=0;i<4200;i++){
-   const a=left+rand()*W,b=top+rand()*H;
-   if(!gardenContains(g,a,b)||(a>=x&&a<=x+w&&b>=y&&b<=y+h))continue;
-   tri([a,b,-.051],[a+.018,b,-.051],[a+.022,b+.014,-.028+rand()*.026],'grass',.66+rand()*.51)
-  }
-  g.hedge.slice(1).forEach(([X,Y],i)=>{
-   const [a,b]=g.hedge[i],n=Math.ceil(Math.hypot(X-a,Y-b)/.23);
-   for(let j=0;j<n;j++){
-    const u=a+(X-a)*j/n,v=b+(Y-b)*j/n,h=.7+.48*rand(),r=.23+.09*rand();
-    const ring=(k,z)=>Array.from({length:9},(_,l)=>[u+k*r*Math.cos(l*.69813),v+k*r*Math.sin(l*.69813),z]);
-    const base=ring(.69,-.055),mid=ring(1,h*.61),cap=ring(.65,h*.9);
-    for(let l=0;l<9;l++){
-     const m=(l+1)%9;
-     quad(base[l],base[m],mid[m],mid[l],'hedge',.64+.32*rand());
-     quad(mid[l],mid[m],cap[m],cap[l],'hedge',.86+.33*rand());
-     tri(cap[l],cap[m],[u,v,h],'hedge',1.08+.31*rand())
-    }
-   }
-  })
- }
  for(const r of d.rooms){const p=document.createElement('span');p.textContent=r.name;find('.lidar-rooms').appendChild(p)}
  const gl=cv.getContext('webgl',{antialias:true,alpha:false});
  if(!gl){cv.replaceWith(Object.assign(document.createElement('p'),{textContent:'Die 3D-Ansicht benötigt WebGL. Der bestehende Plan ist weiterhin verfügbar.'}));return ()=>{};}
  let vs='attribute vec3 p;attribute vec3 color;varying vec3 c;uniform vec2 center;uniform vec4 view;uniform vec2 scale;uniform float zcenter;uniform float first;void main(){vec2 q=p.xy-center;float x=q.x*view.x-q.y*view.y;float y=q.x*view.y+q.y*view.x;float h=p.z-zcenter;gl_Position=vec4(x*scale.x,-(y*view.z-h*view.w)*scale.y,-(y*view.w+h*view.z)/30.0,1.0);c=color;if(first>0.5){float right=q.y*view.x-q.x*view.y;float forward=q.x*view.x+q.y*view.y;float depth=forward*view.w+h*view.z;float up=h*view.w-forward*view.z;gl_Position=vec4(right*scale.x,up*scale.y,depth*1.002002-.060060,depth);c*=clamp(1.02-depth*.037,.70,1.0);}}';
  let fs='precision mediump float;varying vec3 c;void main(){gl_FragColor=vec4(c,1.0);}';
- if(styled){
+ if(lighting){
   vs='uniform vec4 crop;varying mediump vec4 edge;varying mediump vec3 world;'+vs.replace('void main(){','void main(){world=p;edge=vec4(p.xy-crop.xy,crop.zw);');
   fs=`precision mediump float;
-    varying vec3 c; varying mediump vec4 edge; varying mediump vec3 world; uniform vec4 strips[2]; uniform vec4 lights[13]; uniform float night;
+    varying vec3 c; varying mediump vec4 edge; varying mediump vec3 world; uniform vec4 strips[2]; uniform vec4 lights[13]; uniform float night; uniform float outdoors; uniform vec2 terraceDoor;
     void main(){
      if(any(greaterThan(abs(edge.xy),edge.zw)))discard;
      float lux=0.;
@@ -637,30 +609,49 @@ function mount(host,d,walk=false,styled=false){
       vec3 delta=world-vec3(s.x,clamp(world.y,s.y,s.z),s.w);
       strip+= (1.-smoothstep(.0,.06,delta.z))*(1.-smoothstep(.53,.69,-delta.z))/(1.+12.*dot(delta.xy,delta.xy));
      }
+     if(outdoors>.5){
+      vec2 delta=world.xy-terraceDoor;
+      float spill=.82/(.78+dot(delta,delta)*1.8);
+      vec3 moon=vec3(.29,.34,.47)+vec3(.71,.47,.23)*spill;
+      gl_FragColor=vec4(c*mix(vec3(1.,.992,.98),moon,night),1.);
+      return;
+     }
      vec3 lit=c*(mix(vec3(1.,.992,.98),tone,night)+vec3(.74,.59,.39)*strip*mix(.18,1.,night));
      vec3 peak=max(lit-vec3(.76),vec3(0.));
-     gl_FragColor=vec4(min(lit,vec3(.76))+peak/(1.+3.8*peak),1.);
+     gl_FragColor=vec4(${styled?'min(lit,vec3(.76))+peak/(1.+3.8*peak)':'lit'},1.);
     }`;
  }
  function shader(kind,src){const s=gl.createShader(kind);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
  const prog=gl.createProgram(),v=shader(gl.VERTEX_SHADER,vs),f=shader(gl.FRAGMENT_SHADER,fs);gl.attachShader(prog,v);gl.attachShader(prog,f);gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
- if(styled)gl.uniform4fv(gl.getUniformLocation(prog,'lights[0]'),new Float32Array(d.design.lights.flat()));
- const crop=styled?gl.getUniformLocation(prog,'crop'):null;
- const night=styled?gl.getUniformLocation(prog,'night'):null;
+ if(lighting){
+  const lamps=styled?d.design.lights:d.rooms.map(r=>{
+   const n=r.poly.length,x=r.poly.reduce((sum,p)=>sum+p[0],0)/n,y=r.poly.reduce((sum,p)=>sum+p[1],0)/n;
+   return [x,y,Math.min(d.height-.16,2.1),1.24]
+  });
+  const points=Array.from({length:13},(_,i)=>lamps[i]||[0,0,0,0]);
+  gl.uniform4fv(gl.getUniformLocation(prog,'lights[0]'),new Float32Array(points.flat()));
+  const exit=d.walls.find(w=>w.gardenExit),g=d.garden;
+  const door=exit?[(exit.a[0]+exit.b[0])/2,(exit.a[1]+exit.b[1])/2]:[g.patio[0],g.patio[1]+g.patio[3]/2];
+  gl.uniform2f(gl.getUniformLocation(prog,'terraceDoor'),...door);
+ }
+ const crop=lighting?gl.getUniformLocation(prog,'crop'):null;
+ const night=lighting?gl.getUniformLocation(prog,'night'):null;
+ const outdoors=lighting?gl.getUniformLocation(prog,'outdoors'):null;
  const ap=gl.createBuffer(),ac=gl.createBuffer();let avatarCount=0;
  const pb=gl.createBuffer(),cb=gl.createBuffer(), uni=Object.fromEntries(['center','view','scale','zcenter','first'].map(k=>[k,gl.getUniformLocation(prog,k)]));
  for(const [k,b] of [['p',pb],['color',cb]]){gl.bindBuffer(gl.ARRAY_BUFFER,b);const i=gl.getAttribLocation(prog,k);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0)}
- let az=-.60,el=.82,zoom=1,cut=defaultCut,upper=true,furnished=true,count=0,dead=false;
+ let az=-.60,el=.82,zoom=1,cut=defaultCut,upper=true,furnished=true,count=0,gardenCount=0,dead=false;
  const all=d.rooms.flatMap(r=>r.poly),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2,span=Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
  gl.uniform2f(uni.center,cx,cy);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
  function refreshAvatar(){const m=avatar(portrait?{x:0,y:0,dir:0,step:0,hd:true}:player);avatarCount=m.pos.length/3;for(const [b,a] of [[ap,m.pos],[ac,m.col]]){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.DYNAMIC_DRAW)}}
- function paint(a,b,n){for(const [name,buf] of [['p',a],['color',b]]){gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.vertexAttribPointer(gl.getAttribLocation(prog,name),3,gl.FLOAT,false,0,0)}gl.drawArrays(gl.TRIANGLES,0,n)}
+ function paint(a,b,n,offset=0){for(const [name,buf] of [['p',a],['color',b]]){gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.vertexAttribPointer(gl.getAttribLocation(prog,name),3,gl.FLOAT,false,0,0)}gl.drawArrays(gl.TRIANGLES,offset,n)}
+ function paintScene(){if(lighting&&gardenCount){gl.uniform1f(outdoors,1);paint(pb,cb,gardenCount);gl.uniform1f(outdoors,0);paint(pb,cb,count-gardenCount,gardenCount)}else paint(pb,cb,count)}
  function draw(){if(dead)return;const b=cv.getBoundingClientRect();if(!b.width||!b.height)return;const dp=Math.min(devicePixelRatio||1,2);const w=Math.round(b.width*dp),h=Math.round(b.height*dp);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
-  gl.viewport(0,0,w,h);if(styled)gl.uniform1f(night,evening&&furnished?1:0);
-  if(styled&&evening)gl.clearColor(.14,.125,.12,1);else gl.clearColor(.97,.96,.94,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.viewport(0,0,w,h);if(lighting){gl.uniform1f(night,evening?1:0);gl.uniform1f(outdoors,0)}
+  if(lighting&&evening)gl.clearColor(d.outside?.075:.14,d.outside?.095:.125,d.outside?.14:.12,1);else gl.clearColor(.97,.96,.94,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform1f(uni.first,ego?1:0);
   if(portrait){
-   if(styled){gl.uniform1f(night,0);gl.uniform4f(crop,0,0,5,5)}
+   if(lighting){gl.uniform1f(night,0);gl.uniform4f(crop,0,0,5,5)}
    gl.clearColor(.82,.81,.80,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    gl.uniform2f(uni.center,0,0);gl.uniform4f(uni.view,Math.cos(spin),Math.sin(spin),0,1);
    const ratio=w/h,scale=portrait===1?Math.min(.99,ratio*2.7):Math.min(5.1,ratio*7.4);
@@ -674,19 +665,19 @@ function mount(host,d,walk=false,styled=false){
   }
   if(walk){az=-Math.PI/2-yaw;el=Math.max(.35,Math.min(1.43,.68-pitch))}
   const [fx,fy,width]=focusRoom||[cx,cy,span];
-  if(styled){
+  if(lighting){
    const bounds=focusRoom?.[6]||[50,50];
    gl.uniform4f(crop,fx,fy,...bounds)
   }
-  gl.uniform2f(uni.center,walk?player.x:fx,walk?player.y:fy);const scale=1.85*zoom/(walk?4.6:width), aspect=w/h;gl.uniform4f(uni.view,Math.cos(az),Math.sin(az),Math.sin(el),Math.cos(el));gl.uniform2f(uni.scale,scale/Math.max(1,aspect),scale*Math.min(1,aspect));gl.uniform1f(uni.zcenter,walk?.84:(focusRoom?.[5]??cut*.40));paint(pb,cb,count);if(avatarCount)paint(ap,ac,avatarCount)
+  gl.uniform2f(uni.center,walk?player.x:fx,walk?player.y:fy);const scale=1.85*zoom/(walk?4.6:width), aspect=w/h;gl.uniform4f(uni.view,Math.cos(az),Math.sin(az),Math.sin(el),Math.cos(el));gl.uniform2f(uni.scale,scale/Math.max(1,aspect),scale*Math.min(1,aspect));gl.uniform1f(uni.zcenter,walk?.84:(focusRoom?.[5]??cut*.40));paintScene();if(avatarCount)paint(ap,ac,avatarCount)
  }
  function rebuild(){
   if(portrait)showFigure(0);
-  if(styled){
-   const lines=d.furniture.filter(o=>o.group==='LED').flatMap(o=>[o.x+o.w/2,o.y,o.y+o.d,o.z]);
-   gl.uniform4fv(gl.getUniformLocation(prog,'strips[0]'),new Float32Array(upper&&furnished?lines:Array(8).fill(-50)));
+  if(lighting){
+   const lines=(d.furniture||[]).filter(o=>o.group==='LED').flatMap(o=>[o.x+o.w/2,o.y,o.y+o.d,o.z]);
+   gl.uniform4fv(gl.getUniformLocation(prog,'strips[0]'),new Float32Array(Array.from({length:8},(_,i)=>upper&&furnished&&lines.length>=4*(Math.floor(i/4)+1)?lines[i]:-50)));
   }
-  const m=geometry(d,cut,upper,furnished,ego&&cut>=d.height);count=m.pos.length/3;gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,m.pos,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,cb);gl.bufferData(gl.ARRAY_BUFFER,m.col,gl.STATIC_DRAW);find('[data-cut-label]').textContent=cut.toFixed(2).replace('.',',')+' m';draw()}
+  const m=geometry(d,cut,upper,furnished,ego&&cut>=d.height);count=m.pos.length/3;gardenCount=m.gardenCount;gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,m.pos,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,cb);gl.bufferData(gl.ARRAY_BUFFER,m.col,gl.STATIC_DRAW);find('[data-cut-label]').textContent=cut.toFixed(2).replace('.',',')+' m';draw()}
  function showFigure(mode){
   if(walk)return;
   portrait=mode;
@@ -722,10 +713,23 @@ function mount(host,d,walk=false,styled=false){
   const a=d.garden.poly,x=a.map(p=>p[0]),y=a.map(p=>p[1]);
   const X=Math.min(...x),Y=Math.min(...y),w=Math.max(...x)-X,h=Math.max(...y)-Y;
   focusRoom=enabled?[X+w/2,Y+h/2,Math.max(w,h)*1.13]:null;
-  if(!styled)find('[data-yard]').textContent=enabled?'Wohnung':'Garten'
+  if(!styled){
+   const btn=find('[data-yard]');btn.textContent=enabled?'Garten ausblenden':'Garten';btn.setAttribute('aria-pressed',String(enabled));
+   if(enabled){
+    const points=d.rooms.flatMap(r=>r.poly).concat(a),xx=points.map(p=>p[0]),yy=points.map(p=>p[1]),l=Math.min(...xx),r=Math.max(...xx),t=Math.min(...yy),bottom=Math.max(...yy);
+    focusRoom=[(l+r)/2,(t+bottom)/2,Math.max(r-l,bottom-t)*1.15];
+   }
+  }
  }
- if(!walk&&!styled)find('[data-yard]').onclick=()=>{gardenView(!d.outside);rebuild()};
- function reset(){if(!walk&&!styled)gardenView(false);if(portrait)showFigure(0);spin=0;if(restore)restore();if(walk){stop();yaw=0;pitch=-.17;Object.assign(player,initial());player.dir=-Math.PI/2;if(!ego)refreshAvatar()}az=-.60;el=.82;zoom=1;cut=defaultCut;upper=true;furnished=true;cutInput.value=cut;zoomInput.value=zoom;upperInput.checked=true;furnInput.checked=true;rebuild()}
+ if(!walk&&!styled){
+  find('[data-yard]').onclick=()=>{gardenView(!d.outside);rebuild()};
+  function setNight(on){
+   evening=on;find('[data-day]').setAttribute('aria-pressed',String(!on));find('[data-night]').setAttribute('aria-pressed',String(on));
+   if(portrait)showFigure(0);draw();
+  }
+  find('[data-day]').onclick=()=>setNight(false);find('[data-night]').onclick=()=>setNight(true);
+ }
+ function reset(){if(!walk&&!styled){gardenView(false);find('[data-day]').click()}if(portrait)showFigure(0);spin=0;if(restore)restore();if(walk){stop();yaw=0;pitch=-.17;Object.assign(player,initial());player.dir=-Math.PI/2;if(!ego)refreshAvatar()}az=-.60;el=.82;zoom=1;cut=defaultCut;upper=true;furnished=true;cutInput.value=cut;zoomInput.value=zoom;upperInput.checked=true;furnInput.checked=true;rebuild()}
  find('[data-preset=orbit]').onclick=()=>{if(portrait)showFigure(0);az=-.60;el=.82;draw()};find('[data-preset=top]').onclick=()=>{if(portrait)showFigure(0);az=0;el=Math.PI/2;draw()};find('[data-preset=reset]').onclick=reset;
  cutInput.oninput=()=>{cut=+cutInput.value;rebuild()};zoomInput.oninput=()=>{if(portrait)showFigure(0);zoom=+zoomInput.value;draw()};upperInput.onchange=()=>{upper=upperInput.checked;rebuild()};furnInput.onchange=()=>{furnished=furnInput.checked;if(walk&&furnished&&!canGo(d,player.x,player.y,true)){Object.assign(player,initial());refreshAvatar()}rebuild()};
  let drag=null;cv.onpointerdown=e=>{if(drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)};
