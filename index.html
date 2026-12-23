@@ -265,10 +265,24 @@ function wanderer(d,p){
  for(const a of available)for(const b of a.edges)if(!visited.has(b)){visited.add(b);available.push(b)}
  const seat=wc&&nearest(wc.x+wc.w/2,wc.y+wc.d+.26,available);
  let route=[],current=origin,rest=0,phase=0,visitPose=null,nextVisit=0,visit=false;
+ // Choose a reachable interior stop before the first WC visit.
+ const stops=[];
+ for(const room of d.rooms){
+  if(!['Schlafzimmer','Küche','Wohnzimmer'].includes(room.name))continue;
+  const inside=available.filter(({x,y})=>room.poly.every(([a,b],i,poly)=>{
+   const [c,e]=poly[(i+1)%poly.length],dx=c-a,dy=e-b;
+   return dx*(y-b)-dy*(x-a)>=.55*Math.hypot(dx,dy)
+  }));
+  if(inside.length)stops.push(inside)
+ }
+ let firstStop=stops[Math.floor(Math.random()*stops.length)];
  function choose(){
-  visit=!!seat&&nextVisit<=0;
+  visit=!firstStop&&!!seat&&nextVisit<=0;
   let goal=seat;
-  if(!visit)for(let i=0;i<25;i++){
+  if(firstStop){
+   goal=firstStop[Math.floor(Math.random()*firstStop.length)];
+   firstStop=null
+  }else if(!visit)for(let i=0;i<25;i++){
    goal=available[Math.floor(Math.random()*available.length)];
    if(Math.hypot(goal.x-p.x,goal.y-p.y)>2)break
   }
